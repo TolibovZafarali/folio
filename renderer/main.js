@@ -79,6 +79,7 @@ function drawShelf() {
 }
 function setBusy(value) {
   busy = value;
+  if (!busy) showScrollbar();
   $('reader').setAttribute('aria-busy', String(value));
   for (const id of ['page', 'pdf-view', 'text-view', 'zoom-reset']) $(id).disabled = value || !pageCount();
   $('previous').disabled = value || !pageCount() || pageNumber <= 1;
@@ -210,7 +211,50 @@ function saveEpubPosition() {
     } finally { progressRequest = null; }
   })();
 }
-$('viewport').addEventListener('scroll', saveEpubPosition, { passive: true });
+const readerViewport = $('viewport');
+const scrollbarIdleMs = 1200;
+let scrollbarTimer;
+let scrollbarPointer = null;
+
+function showScrollbar() {
+  readerViewport.classList.add('scrollbar-visible');
+  clearTimeout(scrollbarTimer);
+  if (scrollbarPointer === null) {
+    scrollbarTimer = setTimeout(() => readerViewport.classList.remove('scrollbar-visible'), scrollbarIdleMs);
+  }
+}
+
+function nearScrollbar(event) {
+  const bounds = readerViewport.getBoundingClientRect();
+  // Include a small approach area for systems with narrow overlay scrollbars.
+  const nearRight = event.clientX >= bounds.left + readerViewport.clientWidth - 8;
+  const nearBottom = event.clientY >= bounds.top + readerViewport.clientHeight - 8;
+  return (nearRight && readerViewport.scrollHeight > readerViewport.clientHeight) ||
+    (nearBottom && readerViewport.scrollWidth > readerViewport.clientWidth);
+}
+
+readerViewport.addEventListener('scroll', () => {
+  showScrollbar();
+  saveEpubPosition();
+}, { passive: true });
+readerViewport.addEventListener('wheel', showScrollbar, { passive: true });
+readerViewport.addEventListener('pointermove', event => {
+  if (nearScrollbar(event)) showScrollbar();
+});
+readerViewport.addEventListener('pointerdown', event => {
+  if (event.button === 0 && nearScrollbar(event)) {
+    scrollbarPointer = event.pointerId;
+    showScrollbar();
+  }
+});
+function releaseScrollbar(event) {
+  if (scrollbarPointer === null || (event.type !== 'blur' && event.pointerId !== scrollbarPointer)) return;
+  scrollbarPointer = null;
+  showScrollbar();
+}
+window.addEventListener('pointerup', releaseScrollbar);
+window.addEventListener('pointercancel', releaseScrollbar);
+window.addEventListener('blur', releaseScrollbar);
 async function renderEpubPage(number, fraction = 0, fragment = '') {
   const token = generation, run = ++revision, document = epub;
   let rendered = false;
