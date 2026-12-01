@@ -112,6 +112,10 @@ test('the native app imports, shows update states, pins, resizes and restores it
     await waitForPage(page, 2);
     assert.equal(await page.locator('#viewport').evaluate(element => element.scrollTop), 0);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'text-page');
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      await page.keyboard.press(key);
+      await waitForPage(page, 2);
+    }
     await page.getByRole('button', { name: 'Previous page', exact: true }).click();
     await waitForPage(page, 1);
     await setShelf(page, true);

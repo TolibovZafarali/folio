@@ -411,9 +411,6 @@ $('remove').onclick = async () => {
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') { event.preventDefault(); setShelf($('shelf').hidden); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') { event.preventDefault(); if (!$('import').disabled) importBooks(); return; }
-  if (!$('shelf').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey || !pageCount() || busy) return;
-  if (event.key === 'ArrowRight' && !$('next').disabled) { event.preventDefault(); $('next').click(); }
-  if (event.key === 'ArrowLeft' && !$('previous').disabled) { event.preventDefault(); $('previous').click(); }
 });
 let timer;
 function resize() {
