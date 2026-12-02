@@ -50,7 +50,12 @@ async function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
   });
   if (windowsBuild > 0 && windowsBuild < 22000) {
-    try { require('./windows-shape.cjs').attachWindowShape(window, screen); }
+    try {
+      const startResize = require('./windows-shape.cjs').attachWindowShape(window, screen);
+      window.webContents.ipc.on('reader:start-resize', (event, direction) => {
+        if (isTrustedSender(event, window.webContents, isEntryURL)) startResize(direction);
+      });
+    }
     catch (error) { console.error('Unable to round the Windows 10 frame:', error.message); }
   }
   window.setMenu(null);

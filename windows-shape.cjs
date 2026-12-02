@@ -1,78 +1,78 @@
 const koffi = require('koffi');
 
-// GetWindowInfo returns both rectangles in physical screen coordinates, including
-// the invisible resize margins that Electron omits from BrowserWindow.getBounds().
+const user32 = koffi.load('user32.dll');
+const gdi32 = koffi.load('gdi32.dll');
 const rect = koffi.struct({ left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' });
 const windowInfo = koffi.struct({
   cbSize: 'uint32', rcWindow: rect, rcClient: rect,
   dwStyle: 'uint32', dwExStyle: 'uint32', dwWindowStatus: 'uint32',
   cxWindowBorders: 'uint32', cyWindowBorders: 'uint32', atomWindowType: 'uint16', wCreatorVersion: 'uint16',
 });
-const getWindowInfo = koffi.load('user32.dll').func('__stdcall', 'GetWindowInfo', 'int32',
+const getWindowInfo = user32.func('__stdcall', 'GetWindowInfo', 'int32',
   ['uintptr_t', koffi.inout(koffi.pointer(windowInfo))]);
+const getWindowRgn = user32.func('int __stdcall GetWindowRgn(uintptr_t hwnd, uintptr_t region)');
+const setWindowRgn = user32.func('int __stdcall SetWindowRgn(uintptr_t hwnd, uintptr_t region, int redraw)');
+const createRectRgn = gdi32.func('uintptr_t __stdcall CreateRectRgn(int left, int top, int right, int bottom)');
+const createRoundRectRgn = gdi32.func('uintptr_t __stdcall CreateRoundRectRgn(int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight)');
+const equalRgn = gdi32.func('int __stdcall EqualRgn(uintptr_t a, uintptr_t b)');
+const deleteObject = gdi32.func('int __stdcall DeleteObject(uintptr_t object)');
+const getSystemMetrics = user32.func('int __stdcall GetSystemMetrics(int index)');
+const getKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int key)');
+const releaseCapture = user32.func('int __stdcall ReleaseCapture()');
+const postMessage = user32.func('int __stdcall PostMessageW(uintptr_t hwnd, uint32_t message, uintptr_t wParam, intptr_t lParam)');
 
-function roundedRegion(left, top, right, bottom, width, height) {
-  // Electron takes integer DIPs. Match the 8px CSS perimeter and keep the
-  // straight portions of the native resize strips outside the visible border.
-  const radius = 8;
-  const region = [
-    { x: 0, y: top + radius, width, height: bottom - top - 2 * radius },
-    { x: left + radius, y: 0, width: right - left - 2 * radius, height },
-  ];
-  for (let row = 0; row < radius; row++) {
-    const dy = radius - row - 0.5;
-    const inset = Math.round(radius - Math.sqrt(radius * radius - dy * dy));
-    const strip = { x: left + inset, width: right - left - 2 * inset, height: 1 };
-    region.push({ ...strip, y: top + row }, { ...strip, y: bottom - row - 1 });
+function fitRegionToClient(hwnd, diameter) {
+  const info = { cbSize: koffi.sizeof(windowInfo) };
+  if (!getWindowInfo(hwnd, info)) return;
+  const { rcWindow: outer, rcClient: client } = info;
+  if (client.right <= client.left || client.bottom <= client.top) return;
+
+  // Both rectangles are in physical screen pixels. GDI's rounded primitive
+  // omits its rightmost column and bottom row; include the entire CSS perimeter.
+  let rounded = createRoundRectRgn(client.left - outer.left, client.top - outer.top,
+    client.right - outer.left + 1, client.bottom - outer.top + 1, diameter, diameter);
+  if (!rounded) return;
+  const current = createRectRgn(0, 0, 0, 0);
+  try {
+    if (current && getWindowRgn(hwnd, current) && equalRgn(current, rounded)) return;
+    // Windows owns the region after SetWindowRgn succeeds.
+    if (setWindowRgn(hwnd, rounded, 1)) rounded = 0;
+  } finally {
+    if (current) deleteObject(current);
+    if (rounded) deleteObject(rounded);
   }
-  return region;
 }
 
 function attachWindowShape(window, screen) {
   const handle = window.getNativeWindowHandle();
   const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE();
-  let previousGeometry, square;
-
+  let square, applying = false;
   function update() {
-    if (window.isDestroyed() || window.isMinimized()) return;
-    const needsSquare = !window.isNormal() || window.isSnapped();
-    if (square !== needsSquare) {
-      square = needsSquare;
-      window.webContents.send('reader:square-frame', square);
-    }
-    if (square) {
-      if (previousGeometry !== null) {
-        previousGeometry = null;
-        window.setShape([]);
+    if (applying || window.isDestroyed() || window.isMinimized()) return;
+    applying = true;
+    try {
+      const needsSquare = !window.isNormal() || window.isSnapped();
+      if (square !== needsSquare) {
+        square = needsSquare;
+        if (square) window.setShape([]);
+        window.webContents.send('reader:square-frame', square);
       }
-      return;
-    }
-    const info = { cbSize: koffi.sizeof(windowInfo) };
-    if (!getWindowInfo(hwnd, info)) return;
-    const { rcWindow: outer, rcClient: client } = info;
-    const scale = screen.getDisplayMatching(window.getBounds()).scaleFactor;
-    const left = Math.floor((client.left - outer.left) / scale);
-    const top = Math.floor((client.top - outer.top) / scale);
-    const right = Math.ceil((client.right - outer.left) / scale);
-    const bottom = Math.ceil((client.bottom - outer.top) / scale);
-    const width = Math.ceil((outer.right - outer.left) / scale);
-    const height = Math.ceil((outer.bottom - outer.top) / scale);
-    if (right - left < 16 || bottom - top < 16) return;
-    const geometry = [left, top, right, bottom, width, height, scale].join(',');
-    if (previousGeometry === geometry) return;
-    previousGeometry = geometry;
-    window.setShape(roundedRegion(left, top, right, bottom, width, height));
+      if (!square) {
+        const scale = screen.getDisplayMatching(window.getBounds()).scaleFactor;
+        fitRegionToClient(hwnd, Math.round(16 * scale));
+      }
+    } finally { applying = false; }
   }
 
-  // State notifications can arrive inside WM_SIZE, before the HWND has
-  // finished changing state. Read the settled geometry again on the next turn.
+  // Chromium can reset the GDI region at the end of WM_SIZE. Reconcile it
+  // after native sizing completes, including when restoring the same size.
   let pending;
   function afterStateChange() {
     if (!pending) pending = setImmediate(() => { pending = null; update(); });
   }
+  window.hookWindowMessage(0x0005 /* WM_SIZE */, afterStateChange);
   window.on('resize', update);
-  window.on('move', afterStateChange);
-  for (const event of ['show', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen', 'resized', 'moved']) {
+  for (const event of ['move', 'show', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen', 'resized', 'moved']) {
     window.on(event, afterStateChange);
   }
   window.webContents.on('dom-ready', () => window.webContents.send('reader:square-frame', square));
@@ -82,6 +82,15 @@ function attachWindowShape(window, screen) {
     screen.removeListener('display-metrics-changed', afterStateChange);
   });
   update();
+
+  return function startResize(direction) {
+    if (!Number.isInteger(direction) || direction < 1 || direction > 8 ||
+        !window.isNormal() || !window.isResizable() || window.isSnapped()) return;
+    const primaryButton = getSystemMetrics(23 /* SM_SWAPBUTTON */) ? 2 : 1;
+    if (!(getKeyState(primaryButton) & 0x8000)) return;
+    releaseCapture();
+    postMessage(hwnd, 0x0112 /* WM_SYSCOMMAND */, 0xf000 /* SC_SIZE */ | direction, 0);
+  };
 }
 
 module.exports = { attachWindowShape };

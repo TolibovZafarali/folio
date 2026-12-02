@@ -31,6 +31,21 @@ body::after {
   pointer-events: none;
 }
 .square-frame body::after { border-radius: 0; }
+.window-resize-grips {
+  --edge: 6px;
+  --corner: 10px;
+  position: fixed; inset: 0; z-index: 21; pointer-events: none;
+}
+.window-resize-grips > div {
+  position: absolute; pointer-events: auto; app-region: no-drag; touch-action: none;
+}
+.resize-left { left: 0; top: var(--corner); bottom: var(--corner); width: var(--edge); cursor: ew-resize; }
+.resize-right { right: 0; top: env(titlebar-area-height, 36px); bottom: var(--corner); width: var(--edge); cursor: ew-resize; }
+.resize-bottom { bottom: 0; left: var(--corner); right: var(--corner); height: var(--edge); cursor: ns-resize; }
+.resize-top-left, .resize-bottom-left, .resize-bottom-right { width: var(--corner); height: var(--corner); }
+.resize-top-left { left: 0; top: 0; cursor: nwse-resize; }
+.resize-bottom-left { left: 0; bottom: 0; cursor: nesw-resize; }
+.resize-bottom-right { right: 0; bottom: 0; cursor: nwse-resize; }
 @media (forced-colors: active) {
   body::after { border-color: CanvasText; }
 }

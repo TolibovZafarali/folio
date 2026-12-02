@@ -33,7 +33,7 @@ test('Windows 10 clips the native window corners through resize, maximize and re
     await page.locator('#welcome').waitFor();
     const hwnd = await application.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString());
-    const { readWindowRegion, assertRounded } = await import('./window-region.mjs');
+    const { readWindowRegion, assertRounded, dragWindowEdge } = await import('./window-region.mjs');
     function checkRounded(state) {
       const region = readWindowRegion(hwnd);
       assertRounded(region, state);
@@ -42,11 +42,55 @@ test('Windows 10 clips the native window corners through resize, maximize and re
     const normalSize = checkRounded('normal window');
     // Odd DIP dimensions exercise rounding when the host uses fractional scaling.
     await application.evaluate(async ({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0].setSize(451, 403);
+      const window = BrowserWindow.getAllWindows()[0];
+      window.setSize(451, 403);
+      window.center();
+      window.setAlwaysOnTop(true);
+      window.focus();
       await new Promise(resolve => setImmediate(resolve));
     });
     const resized = checkRounded('resized window');
     assert.notDeepEqual(resized, normalSize, 'the native client area resized');
+    await page.waitForFunction(() => navigator.windowControlsOverlay.visible);
+    const layout = await page.evaluate(() => {
+      const title = document.querySelector('.titlebar').getBoundingClientRect();
+      const body = document.querySelector('.app-body').getBoundingClientRect();
+      const overlay = navigator.windowControlsOverlay.getTitlebarAreaRect();
+      return {
+        width: innerWidth, height: innerHeight, scale: devicePixelRatio, titleHeight: title.height,
+        title: [title.left, title.top, title.right], content: [body.left, body.top, body.right, body.bottom],
+        overlayWidth: overlay.width, overlayHeight: overlay.height,
+      };
+    });
+    assert.deepEqual(layout.title, [0, 0, layout.width]);
+    assert.deepEqual(layout.content, [0, layout.titleHeight, layout.width, layout.height]);
+    assert(layout.overlayWidth > 0 && layout.overlayWidth < layout.width, 'native caption buttons retain their space');
+    assert(layout.overlayHeight > 0 && Math.abs(layout.overlayHeight - layout.titleHeight) <= 2);
+    assert(Math.abs(resized[0] - layout.width * layout.scale) <= 1, 'the renderer fills the physical client width');
+    assert(Math.abs(resized[1] - layout.height * layout.scale) <= 1, 'the renderer fills the physical client height');
+
+    for (const [horizontal, vertical, deltaX, deltaY] of [
+      ['left', 'center', 24, 0], ['right', 'center', 24, 0], ['center', 'bottom', 0, 24],
+      ['right', 'bottom', -24, -24], ['left', 'top', -24, -24],
+    ]) {
+      const before = readWindowRegion(hwnd).clientOnScreen;
+      const diagonal = deltaX && deltaY;
+      const inset = Math.round((diagonal ? 4 : 2) * layout.scale);
+      const startX = { left: before.left + inset, right: before.right - 1 - inset, center: Math.floor((before.left + before.right) / 2) };
+      const startY = { top: before.top + inset, bottom: before.bottom - 1 - inset, center: Math.floor((before.top + before.bottom) / 2) };
+      const dx = Math.round(deltaX * layout.scale), dy = Math.round(deltaY * layout.scale);
+      await dragWindowEdge(hwnd, startX[horizontal], startY[vertical], dx, dy);
+      const region = readWindowRegion(hwnd);
+      const state = `dragging the ${horizontal}/${vertical} edge`;
+      assertRounded(region, state);
+      for (const side of ['top', 'bottom', 'left', 'right']) {
+        const expected = side === horizontal ? dx : side === vertical ? dy : 0;
+        const actual = region.clientOnScreen[side] - before[side];
+        // Windows can quantize a drag to the nearest DIP on scaled displays.
+        assert(Math.abs(actual - expected) <= Math.ceil(2 * layout.scale), `${state} moved ${side} by ${actual}px, expected ${expected}px`);
+      }
+    }
+    const beforeMaximize = checkRounded('after interactive resizing');
     await application.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
       return new Promise(resolve => { window.once('maximize', () => setImmediate(resolve)); window.maximize(); });
@@ -63,7 +107,7 @@ test('Windows 10 clips the native window corners through resize, maximize and re
       const window = BrowserWindow.getAllWindows()[0];
       return new Promise(resolve => { window.once('unmaximize', () => setImmediate(resolve)); window.unmaximize(); });
     });
-    assert.deepEqual(checkRounded('restored window'), resized, 'restore retains the resized bounds');
+    assert.deepEqual(checkRounded('restored window'), beforeMaximize, 'restore retains the interactively resized bounds');
     await page.waitForFunction(() => getComputedStyle(document.body, '::after').borderTopLeftRadius === '8px');
   } finally {
     if (application) await application.close();

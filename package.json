@@ -1,6 +1,6 @@
 {
   "name": "folio-reader",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "A compact offline PDF and EPUB reader with a persistent local bookshelf.",
   "author": "TolibovZafarali",
   "private": true,

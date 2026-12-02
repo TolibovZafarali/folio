@@ -1,6 +1,35 @@
 const { contextBridge, ipcRenderer } = require('electron');
+let squareFrame, resizeGrips;
+
+function applyWindowFrame() {
+  if (squareFrame === undefined || !document.body) return;
+  document.documentElement.classList.toggle('square-frame', squareFrame);
+  if (!squareFrame && !resizeGrips) {
+    resizeGrips = document.createElement('div');
+    resizeGrips.className = 'window-resize-grips';
+    resizeGrips.setAttribute('aria-hidden', 'true');
+    // WMSZ_* values are fixed here in the isolated preload. The native top
+    // edge and the caption buttons keep their own hit testing.
+    for (const [edge, direction] of Object.entries({ left: 1, right: 2, 'top-left': 4, bottom: 6, 'bottom-left': 7, 'bottom-right': 8 })) {
+      const grip = document.createElement('div');
+      grip.className = `resize-${edge}`;
+      grip.addEventListener('pointerdown', event => {
+        if (squareFrame || !event.isTrusted || !event.isPrimary || event.button !== 0 || !(event.buttons & 1)) return;
+        event.preventDefault();
+        if (grip.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+        ipcRenderer.send('reader:start-resize', direction);
+      });
+      resizeGrips.append(grip);
+    }
+    document.body.append(resizeGrips);
+  }
+  if (resizeGrips) resizeGrips.hidden = squareFrame;
+}
+document.addEventListener('DOMContentLoaded', applyWindowFrame, { once: true });
 ipcRenderer.on('reader:square-frame', (_event, square) => {
-  document.documentElement?.classList.toggle('square-frame', square);
+  if (typeof square !== 'boolean') return;
+  squareFrame = square;
+  applyWindowFrame();
 });
 contextBridge.exposeInMainWorld('desktopReader', {
   getLibrary: () => ipcRenderer.invoke('reader:get-library'),
