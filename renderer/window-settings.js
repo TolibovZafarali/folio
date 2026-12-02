@@ -48,9 +48,6 @@ export function wireWindowSettings(api, notify) {
   opacity.oninput = previewOpacity;
   opacity.onchange = save;
   reduced.addEventListener('change', applyBlur);
-  document.getElementById('window-menu').onclick = () => {
-    api.showWindowMenu().catch(() => notify('Couldn’t open the window controls.'));
-  };
   previewOpacity();
   return applyBlur();
 }

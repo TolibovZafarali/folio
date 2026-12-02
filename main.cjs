@@ -37,9 +37,13 @@ function rememberBounds() {
 }
 
 async function createWindow() {
+  // Ozone's headless Linux backend has no native caption button provider.
+  const headlessLinux = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') === 'headless';
   window = new BrowserWindow({
     ...restoredBounds(store.getWindowBounds()), minWidth: 360, minHeight: 360,
-    frame: false, resizable: true, title: 'Folio Reader', backgroundColor: '#f5f6f8',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: !headlessLinux && { height: 36, color: '#f3f5f1', symbolColor: '#455449' },
+    resizable: true, title: 'Folio Reader', backgroundColor: '#f5f6f8',
     show: false, alwaysOnTop: store.snapshot().alwaysOnTop,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
   });
@@ -89,18 +93,6 @@ else {
       if (typeof enabled !== 'boolean') throw new Error('Invalid desktop blur preference.');
       if (supportsDesktopBlur) window.setBackgroundMaterial(enabled ? 'acrylic' : 'none');
       return { supported: supportsDesktopBlur };
-    });
-    handle('reader:show-window-menu', () => {
-      const menu = Menu.buildFromTemplate([
-        { role: 'minimize' },
-        { label: window.isMaximized() ? 'Restore' : 'Maximize', click: () => {
-          if (window.isMaximized()) window.unmaximize();
-          else window.maximize();
-        } },
-        { type: 'separator' },
-        { role: 'close' },
-      ]);
-      menu.popup({ window });
     });
     const updatesEnabled = app.isPackaged && process.platform === 'win32';
     updates = createUpdater({

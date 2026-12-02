@@ -141,6 +141,8 @@ async function openBook(entry) {
   const token = await stopDocument();
   if (token !== generation) return;
   book = entry; pageNumber = entry.page || 1; zoom = 1;
+  $('window-caption').textContent = entry.title;
+  document.title = `${entry.title} — Folio Reader`;
   $('welcome').hidden = true; $('reader').hidden = false;
   $('reading-settings').hidden = false;
   $('book-title').textContent = entry.title;
@@ -401,6 +403,8 @@ $('remove').onclick = async () => {
     library = state;
     if (!state.books.some(entry => entry.id === id)) {
       await stopDocument(); book = null;
+      $('window-caption').textContent = 'Reader';
+      document.title = 'Folio Reader';
       $('reader').hidden = true; $('welcome').hidden = false;
       $('reading-settings').hidden = true;
       drawShelf();

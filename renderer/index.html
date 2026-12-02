@@ -7,15 +7,17 @@
   <title>Folio Reader</title>
 </head>
 <body>
+  <header class="titlebar" aria-label="Folio Reader">
+    <div class="titlebar-content">
+      <span class="titlebar-brand">folio<span>.</span></span>
+      <span id="window-caption" dir="auto">Reader</span>
+    </div>
+  </header>
   <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button id="dismiss-notice" aria-label="Dismiss notification">×</button></div>
   <div id="update-banner" class="update-banner" hidden><p id="update-message" role="status" aria-live="polite"></p><button id="update-action" class="update-action" hidden>Update and restart</button><button id="dismiss-update" class="icon-button" aria-label="Dismiss update message">×</button></div>
   <div class="app-body">
     <div id="shelf-backdrop" class="shelf-backdrop" hidden></div>
     <aside id="shelf" class="shelf" aria-label="Bookshelf" hidden>
-      <div class="shelf-top">
-        <div class="app-brand" title="Drag to move the window"><strong>folio<span>.</span></strong><small>READER</small></div>
-        <button id="window-menu" class="icon-button" aria-label="Window controls" aria-haspopup="menu" title="Window controls">⋯</button>
-      </div>
       <div class="shelf-header"><h2>Your bookshelf</h2><button id="close-shelf" class="icon-button" aria-label="Close bookshelf">×</button></div>
       <p class="shelf-hint">Saved on this computer</p>
       <div id="books"></div><p id="empty-shelf">Your books will appear here.</p>
@@ -41,12 +43,11 @@
     </aside>
     <main id="main">
       <section id="welcome" class="welcome">
-        <div class="empty-book" aria-hidden="true" title="Drag to move the window"><svg viewBox="0 0 48 48"><path d="M10 8h22a5 5 0 0 1 5 5v27H14a4 4 0 0 1-4-4V8Zm0 27a4 4 0 0 1 4-4h23M17 15h12M17 21h9"/></svg></div>
+        <div class="empty-book" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 8h22a5 5 0 0 1 5 5v27H14a4 4 0 0 1-4-4V8Zm0 27a4 4 0 0 1 4-4h23M17 15h12M17 21h9"/></svg></div>
         <p class="eyebrow">A LITTLE SPACE TO READ</p><h1>Pick up a good book.</h1><p>Open a PDF or EPUB and make yourself at home.<br>We’ll keep your book and your place.</p><button id="welcome-import" class="primary">Open a book <span aria-hidden="true">↗</span></button><span class="welcome-note">Offline. Just you and your next page.</span><button id="welcome-shelf" class="shelf-link" aria-label="Show bookshelf" aria-controls="shelf" aria-expanded="false">Bookshelf &amp; settings</button>
       </section>
       <section id="reader" class="reader" aria-label="Book reader" hidden>
         <div id="viewport" class="viewport">
-          <div class="window-grip" aria-hidden="true" title="Drag to move the window"></div>
           <p id="loading" class="loading" role="status"></p><button id="retry" class="primary" hidden>Try again</button><article id="text-page" class="text-page" tabindex="-1" aria-label="Book page" hidden><div id="page-caption" class="sr-only"></div><div id="text-content"></div></article><div id="pdf-page" class="pdf-page" tabindex="-1" aria-label="Original PDF page" hidden><canvas id="canvas" aria-label="PDF page"></canvas></div>
           <nav class="page-navigation" aria-label="Page navigation">
             <button id="previous" class="page-button" aria-label="Previous page"><span aria-hidden="true">←</span> Previous</button>

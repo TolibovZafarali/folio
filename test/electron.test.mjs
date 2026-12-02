@@ -55,6 +55,14 @@ test('the native app imports, shows update states, pins, resizes and restores it
   try {
     let page = await launch();
     await page.locator('#welcome').waitFor();
+    assert.equal(await page.locator('#window-caption').innerText(), 'Reader');
+    if (process.platform === 'win32') {
+      await page.waitForFunction(() => navigator.windowControlsOverlay.visible);
+      assert(await page.locator('.titlebar-content').evaluate(element => {
+        const area = navigator.windowControlsOverlay.getTitlebarAreaRect();
+        return area.width < innerWidth && element.getBoundingClientRect().right <= area.right + 1;
+      }), 'the title leaves room for the system caption buttons');
+    }
     // An unpackaged app must report that updates are unavailable, through the
     // actual renderer -> preload -> main command bridge, without doing network I/O.
     await setShelf(page, true);
@@ -85,16 +93,18 @@ test('the native app imports, shows update states, pins, resizes and restores it
     await waitForPage(page, 1);
     assert.match(await page.locator('#text-content').textContent(), /Manor Farm/);
     assert.equal(await page.locator('#book-title').textContent(), 'Animal Farm');
+    assert.equal(await page.locator('#window-caption').innerText(), 'Animal Farm');
+    assert.equal(await page.title(), 'Animal Farm — Folio Reader');
     assert(await page.locator('#shelf').isHidden());
-    for (const selector of ['.app-brand', '.document-heading']) {
-      assert(await page.locator(selector).isHidden(), `${selector} lives inside the closed panel`);
-    }
+    assert(await page.locator('.document-heading').isHidden());
     const readingArea = () => page.locator('#viewport').evaluate(element => {
       const bounds = element.getBoundingClientRect();
-      return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, windowWidth: innerWidth, windowHeight: innerHeight };
+      const titleBottom = document.querySelector('.titlebar').getBoundingClientRect().bottom;
+      return { x: bounds.x, y: bounds.y, width: bounds.width, bottom: bounds.bottom, titleBottom, windowWidth: innerWidth, windowHeight: innerHeight };
     });
     let area = await readingArea();
-    assert.deepEqual([area.x, area.y, area.width, area.height], [0, 0, area.windowWidth, area.windowHeight], 'the book viewport fills the app');
+    assert(area.titleBottom >= 30 && area.titleBottom <= 45, 'the title bar stays compact');
+    assert.deepEqual([area.x, area.y, area.width, area.bottom], [0, area.titleBottom, area.windowWidth, area.windowHeight], 'the book fills the space below the title bar');
     await page.locator('#viewport').evaluate(element => { element.scrollTop = 150; });
     const readingScroll = await page.locator('#viewport').evaluate(element => element.scrollTop);
     await page.keyboard.press('Escape');
@@ -229,7 +239,7 @@ test('the native app imports, shows update states, pins, resizes and restores it
     await page.waitForTimeout(300);
     await waitForPage(page, 7);
     area = await readingArea();
-    assert.deepEqual([area.x, area.y, area.width, area.height], [0, 0, area.windowWidth, area.windowHeight], 'the compact reader also fills the app');
+    assert.deepEqual([area.x, area.y, area.width, area.bottom], [0, area.titleBottom, area.windowWidth, area.windowHeight], 'the compact reader fits below the title bar');
     if (process.env.FOLIO_TEST_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.FOLIO_TEST_SCREENSHOTS, 'folio-desktop-small.png') });
     await page.locator('#next').scrollIntoViewIfNeeded();
     if (process.env.FOLIO_TEST_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.FOLIO_TEST_SCREENSHOTS, 'folio-page-bottom-small.png') });

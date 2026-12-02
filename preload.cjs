@@ -7,7 +7,6 @@ contextBridge.exposeInMainWorld('desktopReader', {
   removeBook: id => ipcRenderer.invoke('reader:remove-book', id),
   setAlwaysOnTop: value => ipcRenderer.invoke('reader:set-always-on-top', value),
   setDesktopBlur: enabled => ipcRenderer.invoke('reader:set-desktop-blur', enabled),
-  showWindowMenu: () => ipcRenderer.invoke('reader:show-window-menu'),
   getUpdateState: () => ipcRenderer.invoke('reader:get-update-state'),
   checkForUpdates: () => ipcRenderer.invoke('reader:check-updates'),
   installUpdate: () => ipcRenderer.invoke('reader:install-update'),
