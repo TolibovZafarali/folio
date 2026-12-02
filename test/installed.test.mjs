@@ -178,13 +178,21 @@ test('the installed Windows app keeps an existing portable library and enables i
     assert.equal(await page.locator('#text-content').evaluate(el => getComputedStyle(el).fontSize), '17.25px');
     assert.equal(await page.locator('#pin').getAttribute('aria-pressed'), 'true');
     assert((await page.locator('#text-content').textContent()).trim().length > 100, 'the copied PDF page actually renders');
-    const native = await application.evaluate(({ BrowserWindow }) => {
+    const native = await application.evaluate(({ app, BrowserWindow, screen }) => {
       const window = BrowserWindow.getAllWindows()[0];
-      return { pinned: window.isAlwaysOnTop(), bounds: window.getNormalBounds() };
+      // Windows 10 attaches the production helper at startup. On newer CI
+      // hosts, exercise that same helper and its native module from app.asar.
+      const installedRequire = process.getBuiltinModule('module').createRequire(app.getAppPath() + '/main.cjs');
+      if (Number(installedRequire('node:os').release().split('.')[2]) >= 22000) {
+        installedRequire('./windows-shape.cjs').attachWindowShape(window, screen);
+      }
+      return { pinned: window.isAlwaysOnTop(), bounds: window.getNormalBounds(), hwnd: window.getNativeWindowHandle().readBigUInt64LE().toString() };
     });
     assert.equal(native.pinned, true);
     assert.equal(native.bounds.width, 420);
     assert.equal(native.bounds.height, 580);
+    const { readWindowRegion, assertRounded } = await import('./window-region.mjs');
+    assertRounded(readWindowRegion(native.hwnd), 'the installed window');
     // Read only the updater state; this smoke test does not request a download
     // or depend on a live release/network response.
     const updates = await page.evaluate(() => window.desktopReader.getUpdateState());

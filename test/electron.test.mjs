@@ -11,6 +11,66 @@ const require = createRequire(import.meta.url);
 const desktop = fileURLToPath(new URL('../', import.meta.url));
 const fixturePDF = fileURLToPath(new URL('./fixtures/orwellanimalfarm.pdf', import.meta.url));
 
+test('Windows 10 clips the native window corners through resize, maximize and restore', {
+  skip: process.platform !== 'win32' && 'requires a native Windows window',
+  timeout: 60_000,
+}, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'folio-window-region-'));
+  const profile = path.join(directory, 'profile');
+  const wrapper = path.join(directory, 'launch.cjs');
+  let application;
+  try {
+    await mkdir(profile);
+    // Exercise the Windows 10 code path on newer Windows CI hosts as well.
+    await writeFile(wrapper, `require('node:os').release = () => '10.0.19045';
+      require('electron').app.setPath('userData', ${JSON.stringify(profile)});
+      require(${JSON.stringify(path.join(desktop, 'main.cjs'))});`);
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
+    application = await electron.launch({ executablePath: require('electron'), args: [wrapper], env });
+    const page = await application.firstWindow();
+    await page.locator('#welcome').waitFor();
+    const hwnd = await application.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString());
+    const { readWindowRegion, assertRounded } = await import('./window-region.mjs');
+    function checkRounded(state) {
+      const region = readWindowRegion(hwnd);
+      assertRounded(region, state);
+      return [region.width, region.height];
+    }
+    const normalSize = checkRounded('normal window');
+    // Odd DIP dimensions exercise rounding when the host uses fractional scaling.
+    await application.evaluate(async ({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].setSize(451, 403);
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    const resized = checkRounded('resized window');
+    assert.notDeepEqual(resized, normalSize, 'the native client area resized');
+    await application.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      return new Promise(resolve => { window.once('maximize', () => setImmediate(resolve)); window.maximize(); });
+    });
+    const maximized = readWindowRegion(hwnd);
+    await page.waitForFunction(() => getComputedStyle(document.body, '::after').borderTopLeftRadius === '0px');
+    // GetWindowRgn returns zero for the default unclipped window. Some window
+    // managers install an explicit region when the window is maximized.
+    if (maximized.kind !== 0) {
+      assert.deepEqual(maximized.corners, [true, true, true, true], 'maximized corners are square');
+      assert.deepEqual(maximized.edges, [true, true, true, true], 'maximized edges fill the client area');
+    }
+    await application.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      return new Promise(resolve => { window.once('unmaximize', () => setImmediate(resolve)); window.unmaximize(); });
+    });
+    assert.deepEqual(checkRounded('restored window'), resized, 'restore retains the resized bounds');
+    await page.waitForFunction(() => getComputedStyle(document.body, '::after').borderTopLeftRadius === '8px');
+  } finally {
+    if (application) await application.close();
+    await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
 async function waitForPage(page, number) {
   await page.waitForFunction(expected => {
     const reader = document.querySelector('#reader');

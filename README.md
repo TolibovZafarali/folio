@@ -2,17 +2,17 @@
 
 A compact desktop app for your own PDF and EPUB books. Open a book, resize the window, and optionally pin it above other applications. The app keeps its own copy of each imported book and remembers your page, bookshelf, window size, and pin setting. Reading works offline.
 
-This directory is the complete standalone source project, version **1.4.0**. It has no dependency on a website or a parent repository. The project is maintained at [TolibovZafarali/folio](https://github.com/TolibovZafarali/folio). See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for migration and release notes.
+This directory is the complete standalone source project, version **1.4.1**. It has no dependency on a website or a parent repository. The project is maintained at [TolibovZafarali/folio](https://github.com/TolibovZafarali/folio). See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for migration and release notes.
 
 ## Windows download
 
-[Download Folio Reader 1.4.0 for Windows](https://github.com/TolibovZafarali/folio/releases/download/reader-v1.4.0/Folio-Reader-Setup-1.4.0-x64.exe). The [release page](https://github.com/TolibovZafarali/folio/releases/tag/reader-v1.4.0) includes checksums and update files.
+[Download Folio Reader 1.4.1 for Windows](https://github.com/TolibovZafarali/folio/releases/download/reader-v1.4.1/Folio-Reader-Setup-1.4.1-x64.exe). The [release page](https://github.com/TolibovZafarali/folio/releases/tag/reader-v1.4.1) includes checksums and update files.
 
-Folio has a black-and-white interface with softly rounded corners, centered button labels, and a visible outline around the title bar and window. Opening the bookshelf and turning pages use short transitions that follow your reduced-motion setting. Set your reading size once in Bookshelf & settings. Folio remembers it across books, reloads, and updates.
+On Windows 10, Folio now rounds the window itself. The desktop shows through the corners, and the outline follows the curve above the title bar. The corners stay rounded as you resize the window and become square when you maximize it.
 
 Windows installers target Windows 10/11, 64-bit, and install for your account without administrator access. The application is unsigned, so Windows may show a publisher or SmartScreen prompt. Check the release checksums before installing.
 
-In version 1.1.2 or newer, click **Check for updates**, then **Update and restart** to get 1.4.0.
+In version 1.1.2 or newer, click **Check for updates**, then **Update and restart** to get 1.4.1.
 
 In an existing 1.1.1 installation, click **Check for updates**, then **Update and restart**. The original `TolibovZafarali/any-to-pdf` feed also serves the verified 1.1.2 installer, so the built-in updater can preserve your books and progress while switching to this repository for future updates.
 
@@ -71,7 +71,7 @@ The package repository and GitHub updater destination are configured for `Tolibo
 
 For a subsequent release:
 
-1. Update `package.json` and `package-lock.json` to a matching version greater than `1.4.0`.
+1. Update `package.json` and `package-lock.json` to a matching version greater than `1.4.1`.
 2. Commit the tested standalone project to its intended repository.
 3. Create and push a matching `reader-vX.Y.Z` tag.
 

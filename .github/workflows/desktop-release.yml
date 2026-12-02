@@ -136,7 +136,7 @@ jobs:
 
           Download `Folio-Reader-Setup-<version>-x64.exe` and run it. The per-user installer requires no administrator access. Import your own PDFs or DRM-free EPUBs, resize the window, and enable Always on top when needed. Imported books and reading positions are saved locally and restored when you reopen the app.
 
-          Folio has a black-and-white interface with softly rounded corners, centered button labels, and a visible outline around the title bar and window. Opening the bookshelf and turning pages use short transitions that follow your reduced-motion setting. Set your reading size once in Bookshelf & settings. Folio remembers it across books, reloads, and updates.
+          On Windows 10, Folio now rounds the window itself. The desktop shows through the corners, and the outline follows the curve above the title bar. The corners stay rounded as you resize the window and become square when you maximize it.
 
           In version 1.1.2 or newer, click Check for updates, then Update and restart. Your books, saved places, and font choice are preserved.
 

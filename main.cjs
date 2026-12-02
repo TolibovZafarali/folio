@@ -10,8 +10,9 @@ let window, store, boundsTimer, closing = false;
 let updates, initialUpdateTimer, updateInterval;
 const entry = path.join(__dirname, 'ui', 'index.html');
 const isEntryURL = createTrustedEntry(entry);
+const windowsBuild = process.platform === 'win32' ? Number(os.release().split('.')[2]) : 0;
 // Electron's Acrylic backdrop uses DWM on Windows 11 22H2 and later.
-const supportsDesktopBlur = process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621;
+const supportsDesktopBlur = windowsBuild >= 22621;
 
 function trustedSender(event) {
   if (!isTrustedSender(event, window?.webContents, isEntryURL)) throw new Error('Untrusted request.');
@@ -48,6 +49,10 @@ async function createWindow() {
     show: false, alwaysOnTop: store.snapshot().alwaysOnTop,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
   });
+  if (windowsBuild > 0 && windowsBuild < 22000) {
+    try { require('./windows-shape.cjs').attachWindowShape(window, screen); }
+    catch (error) { console.error('Unable to round the Windows 10 frame:', error.message); }
+  }
   window.setMenu(null);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => { if (!isEntryURL(url)) event.preventDefault(); });

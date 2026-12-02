@@ -1,4 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
+ipcRenderer.on('reader:square-frame', (_event, square) => {
+  document.documentElement?.classList.toggle('square-frame', square);
+});
 contextBridge.exposeInMainWorld('desktopReader', {
   getLibrary: () => ipcRenderer.invoke('reader:get-library'),
   importBooks: () => ipcRenderer.invoke('reader:import-books'),
