@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm, access } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { release, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -58,6 +58,21 @@ test('the native app imports, shows update states, pins, resizes and restores it
     // An unpackaged app must report that updates are unavailable, through the
     // actual renderer -> preload -> main command bridge, without doing network I/O.
     await setShelf(page, true);
+    const blur = page.getByRole('checkbox', { name: 'Blur desktop behind Folio' });
+    const paper = page.getByRole('slider', { name: 'Paper opacity' });
+    const supportsAcrylic = process.platform === 'win32' && Number(release().split('.')[2]) >= 22621;
+    const expectBlur = supportsAcrylic && await page.evaluate(() =>
+      !matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches);
+    await page.waitForFunction(() => !document.getElementById('desktop-blur').disabled || !document.getElementById('blur-hint').hidden);
+    assert.equal(await blur.isChecked(), expectBlur);
+    assert.equal(await paper.isEnabled(), expectBlur);
+    if (expectBlur) {
+      await paper.press('Home');
+      await paper.press('ArrowRight');
+      assert.equal(await page.locator('#opacity-value').textContent(), '5%');
+      await blur.uncheck();
+      await page.waitForFunction(() => !document.documentElement.classList.contains('desktop-blur'));
+    }
     await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('#update-message')?.textContent.includes('installed Windows app'));
     assert(await page.locator('#update-banner').isVisible());
@@ -148,6 +163,8 @@ test('the native app imports, shows update states, pins, resizes and restores it
       return false;
     });
     assert(hasInk, 'the PDF canvas should contain the actual page');
+    assert.equal(await page.locator('#canvas').evaluate(canvas => canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3]), 0,
+      'unpainted PDF paper lets the window background through');
     await setShelf(page, true);
     await page.getByRole('button', { name: 'Keep on top', exact: true }).click();
     await setShelf(page, false);
@@ -238,6 +255,10 @@ test('the native app imports, shows update states, pins, resizes and restores it
 
     page = await launch();
     await waitForPage(page, 7);
+    if (expectBlur) {
+      assert.equal(await page.locator('#paper-opacity').inputValue(), '5');
+      assert.equal(await page.locator('#desktop-blur').isChecked(), false);
+    }
     assert.equal(await page.getByLabel('Page', { exact: true }).inputValue(), '7');
     assert.equal(await page.getByLabel('Book font', { exact: true }).inputValue(), 'serif');
     assert.match(await page.locator('#text-content').evaluate(element => getComputedStyle(element).fontFamily), /Georgia/);
@@ -339,11 +360,14 @@ test('EPUB chapters, images, fonts and scroll position survive restart without r
     }
     assert.deepEqual(externalRequests, [], 'book CSS cannot fetch remote styles, images or fonts');
     await page.keyboard.press('Escape');
-    await page.locator('#viewport').evaluate(el => { el.scrollTop = (el.scrollHeight - el.clientHeight) * .45; });
-    await page.waitForFunction(async () => {
-      const library = await window.desktopReader.getLibrary();
-      return Math.abs(library.books[0].scrollProgress - .45) < .02;
+    await page.locator('#viewport').evaluate(async el => {
+      const scrolled = new Promise(resolve => el.addEventListener('scroll', resolve, { once: true }));
+      el.scrollTop = (el.scrollHeight - el.clientHeight) * .45;
+      await scrolled;
     });
+    await page.waitForFunction(() => document.getElementById('save-status').textContent === 'Your place is saved');
+    const savedFraction = await page.evaluate(async () => (await window.desktopReader.getLibrary()).books[0].scrollProgress);
+    assert(Math.abs(savedFraction - .45) < .02, 'the scrolled position is saved before closing the app');
     if (process.env.FOLIO_TEST_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.FOLIO_TEST_SCREENSHOTS, 'folio-epub-reader.png') });
     await application.close(); application = null; await rm(original);
     page = await launch();

@@ -136,7 +136,7 @@ jobs:
 
           Download `Folio-Reader-Setup-<version>-x64.exe` and run it. The per-user installer requires no administrator access. Import your own PDFs or DRM-free EPUBs, resize the window, and enable Always on top when needed. Imported books and reading positions are saved locally and restored when you reopen the app.
 
-          The left and right arrow keys no longer switch PDF pages or EPUB chapters while you read. Use Previous, Next, or the number field below the book to navigate.
+          Folio now opens without a title bar. Drag the handle at the top of a page to move the window, or open the bookshelf’s **⋯** menu for window controls. On Windows 11 22H2 or later, open **Bookshelf & settings → Window background** to adjust desktop blur and paper opacity. Turn on Transparency effects in Windows to see the blur.
 
           In version 1.1.2 or newer, click Check for updates, then Update and restart. Your books, saved places, and font choice are preserved.
 

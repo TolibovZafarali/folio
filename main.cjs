@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, screen, Menu } = require('electron');
 const path = require('node:path');
+const os = require('node:os');
 const { LibraryStore } = require('./library.cjs');
 const { createUpdater } = require('./updates.cjs');
 const { createTrustedEntry, isTrustedSender } = require('./trusted-entry.cjs');
@@ -9,6 +10,8 @@ let window, store, boundsTimer, closing = false;
 let updates, initialUpdateTimer, updateInterval;
 const entry = path.join(__dirname, 'ui', 'index.html');
 const isEntryURL = createTrustedEntry(entry);
+// Electron's Acrylic backdrop uses DWM on Windows 11 22H2 and later.
+const supportsDesktopBlur = process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22621;
 
 function trustedSender(event) {
   if (!isTrustedSender(event, window?.webContents, isEntryURL)) throw new Error('Untrusted request.');
@@ -36,7 +39,7 @@ function rememberBounds() {
 async function createWindow() {
   window = new BrowserWindow({
     ...restoredBounds(store.getWindowBounds()), minWidth: 360, minHeight: 360,
-    resizable: true, title: 'Folio Reader', backgroundColor: '#f5f6f8',
+    frame: false, resizable: true, title: 'Folio Reader', backgroundColor: '#f5f6f8',
     show: false, alwaysOnTop: store.snapshot().alwaysOnTop,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
   });
@@ -82,6 +85,23 @@ else {
       return result.response === 1 ? store.removeBook(id) : store.snapshot();
     });
     handle('reader:set-always-on-top', async value => { await store.setAlwaysOnTop(value); window.setAlwaysOnTop(value); return value; });
+    handle('reader:set-desktop-blur', enabled => {
+      if (typeof enabled !== 'boolean') throw new Error('Invalid desktop blur preference.');
+      if (supportsDesktopBlur) window.setBackgroundMaterial(enabled ? 'acrylic' : 'none');
+      return { supported: supportsDesktopBlur };
+    });
+    handle('reader:show-window-menu', () => {
+      const menu = Menu.buildFromTemplate([
+        { role: 'minimize' },
+        { label: window.isMaximized() ? 'Restore' : 'Maximize', click: () => {
+          if (window.isMaximized()) window.unmaximize();
+          else window.maximize();
+        } },
+        { type: 'separator' },
+        { role: 'close' },
+      ]);
+      menu.popup({ window });
+    });
     const updatesEnabled = app.isPackaged && process.platform === 'win32';
     updates = createUpdater({
       autoUpdater: updatesEnabled ? require('electron-updater').autoUpdater : null,

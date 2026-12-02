@@ -2,7 +2,7 @@
 
 ## What this bundle contains
 
-This is the Windows desktop app extracted from `TolibovZafarali/any-to-pdf`, with the project rooted directly at `package.json`. The original source bundle was version **1.1.1**; the current application is **1.2.4**. It contains the Electron main process and preload, PDF/EPUB reader interface, persistent local library, updater controller, tests, Windows build/release workflows, and a local PDF test fixture.
+This is the Windows desktop app extracted from `TolibovZafarali/any-to-pdf`, with the project rooted directly at `package.json`. The original source bundle was version **1.1.1**; the current application is **1.3.0**. It contains the Electron main process and preload, PDF/EPUB reader interface, persistent local library, updater controller, tests, Windows build/release workflows, and a local PDF test fixture.
 
 The website and `/books` web application are not part of this project. The source move preserved runtime behavior. Version 1.1.2 subsequently adds a quieter reading layout and remembered font choices. The bundle excludes `.git`, dependencies, built interfaces, release binaries, generated PDF.js assets, environment files, and user libraries. It contains no credentials.
 
@@ -29,9 +29,11 @@ The unit/native tests use isolated temporary profiles and the included `test/fix
 
 ## Future releases
 
+Publish each completed Folio app change through the Windows release workflow unless the requester asks to keep it local. Verify the public installer and in-app update manifest before reporting publication.
+
 No release is published as part of the source migration. To prepare a later release:
 
-1. Choose a version greater than 1.2.4 and update `package.json` and `package-lock.json` together.
+1. Choose a version greater than 1.3.0 and update `package.json` and `package-lock.json` together.
 2. Run the tests and Windows installer checks on a clean Windows profile:
 
    ```sh
@@ -40,7 +42,7 @@ No release is published as part of the source migration. To prepare a later rele
    node scripts/verify-update.cjs
    ```
 
-3. Commit the tested project, then create and push the matching `reader-vX.Y.Z` tag only when publication is intended.
+3. Commit the tested project, then create and push the matching `reader-vX.Y.Z` tag.
 
 The Windows check workflow runs on pushes to main. The release workflow runs only for release tags or an explicit manual invocation with an existing release tag. It verifies the destination against the current repository, stages a draft, and publishes only after all artifacts are uploaded. Pushing this migration to main does not trigger release publication.
 

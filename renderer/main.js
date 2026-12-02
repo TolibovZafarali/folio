@@ -2,6 +2,7 @@ import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './style.css';
 import { wireUpdates } from './updates.js';
+import { wireWindowSettings } from './window-settings.js';
 import { openEpub } from './epub.js';
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -335,7 +336,7 @@ async function renderPage(number, resetScroll = true) {
     $('canvas').width = Math.round(viewport.width * ratio); $('canvas').height = Math.round(viewport.height * ratio);
     $('canvas').style.width = `${viewport.width}px`; $('canvas').style.height = `${viewport.height}px`;
     $('pdf-page').style.width = `${viewport.width}px`;
-    renderingTask = page.render({ canvasContext: $('canvas').getContext('2d'), viewport, transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] });
+    renderingTask = page.render({ canvasContext: $('canvas').getContext('2d'), viewport, background: 'transparent', transform: ratio === 1 ? null : [ratio, 0, 0, ratio, 0, 0] });
     await renderingTask.promise;
     if (token !== generation || run !== revision) return;
     // A text extraction failure should not make a readable PDF page unavailable.
@@ -425,6 +426,7 @@ window.addEventListener('resize', resize);
 async function init() {
   if (!api) { notify('Open Folio Reader from the desktop application.'); return; }
   wireUpdates(api);
+  wireWindowSettings(api, notify);
   try {
     library = await api.getLibrary(); updatePin(); drawShelf();
     const entry = library.books.find(item => item.id === library.activeBookId);
