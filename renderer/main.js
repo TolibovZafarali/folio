@@ -1,6 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import './style.css';
+import './motion.css';
 import { wireUpdates } from './updates.js';
 import { wireWindowSettings } from './window-settings.js';
 import { openEpub } from './epub.js';
@@ -45,6 +46,7 @@ let shelfReturnFocus;
 function setShelf(open) {
   if (open && $('shelf').hidden) shelfReturnFocus = document.activeElement;
   $('shelf').hidden = !open;
+  $('shelf').inert = !open;
   $('shelf-backdrop').hidden = !open;
   $('main').inert = open;
   for (const id of ['shelf-toggle', 'welcome-shelf']) {
@@ -89,9 +91,18 @@ function setBusy(value) {
   $('zoom-in').disabled = value || !pageCount() || zoom >= 2;
   $('remove').disabled = !book;
 }
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let pageFade;
+reducedMotion.addEventListener('change', () => pageFade?.cancel());
 function applyMode() {
   if (epub) mode = 'text';
+  const page = $(mode === 'text' ? 'text-page' : 'pdf-page');
+  const entering = page.hidden;
   $('text-page').hidden = mode !== 'text'; $('pdf-page').hidden = mode !== 'pdf';
+  if (entering && !reducedMotion.matches) {
+    pageFade?.cancel();
+    pageFade = page.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+  }
   $('text-view').setAttribute('aria-pressed', String(mode === 'text'));
   $('pdf-view').setAttribute('aria-pressed', String(mode === 'pdf'));
   $('reading-font').disabled = mode !== 'text';
@@ -140,7 +151,7 @@ async function openBook(entry) {
   if (!entry) return;
   const token = await stopDocument();
   if (token !== generation) return;
-  book = entry; pageNumber = entry.page || 1; zoom = 1;
+  book = entry; pageNumber = entry.page || 1;
   $('window-caption').textContent = entry.title;
   document.title = `${entry.title} — Folio Reader`;
   $('welcome').hidden = true; $('reader').hidden = false;
@@ -156,7 +167,7 @@ async function openBook(entry) {
   $('next-label').textContent = isEpub ? 'Next chapter' : 'Next page';
   $('text-content').classList.toggle('epub-content', isEpub);
   $('page').value = pageNumber; $('total').textContent = '/ —';
-  $('zoom-reset').textContent = '100%';
+  $('zoom-reset').textContent = `${Math.round(zoom * 100)}%`;
   $('loading').textContent = 'Opening your book…'; $('loading').hidden = false;
   $('pdf-page').hidden = $('text-page').hidden = $('retry').hidden = true;
   $('save-status').textContent = 'Opening document…'; $('progress').value = 0; $('percentage').textContent = '—';
@@ -392,7 +403,11 @@ function jump() {
 $('page').onchange = jump;
 $('page').onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); jump(); } };
 for (const [id, amount] of [['zoom-in', 0.15], ['zoom-out', -0.15], ['zoom-reset', 0]]) {
-  $(id).onclick = () => { zoom = amount ? Math.max(0.7, Math.min(2, Math.round((zoom + amount) * 100) / 100)) : 1; renderPage(pageNumber, false); };
+  $(id).onclick = () => {
+    zoom = amount ? Math.max(0.7, Math.min(2, Math.round((zoom + amount) * 100) / 100)) : 1;
+    api.setReadingZoom(zoom).catch(() => notify('Your reading size could not be saved.'));
+    renderPage(pageNumber, false);
+  };
 }
 $('retry').onclick = () => openBook(book);
 $('remove').onclick = async () => {
@@ -432,7 +447,9 @@ async function init() {
   wireUpdates(api);
   wireWindowSettings(api, notify);
   try {
-    library = await api.getLibrary(); updatePin(); drawShelf();
+    library = await api.getLibrary();
+    zoom = library.readingZoom;
+    updatePin(); drawShelf();
     const entry = library.books.find(item => item.id === library.activeBookId);
     if (entry) await openBook(entry);
   } catch { notify('Your library could not be loaded. Please restart the app.'); }

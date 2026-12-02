@@ -2,17 +2,17 @@
 
 A compact desktop app for your own PDF and EPUB books. Open a book, resize the window, and optionally pin it above other applications. The app keeps its own copy of each imported book and remembers your page, bookshelf, window size, and pin setting. Reading works offline.
 
-This directory is the complete standalone source project, version **1.3.1**. It has no dependency on a website or a parent repository. The project is maintained at [TolibovZafarali/folio](https://github.com/TolibovZafarali/folio). See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for migration and release notes.
+This directory is the complete standalone source project, version **1.4.0**. It has no dependency on a website or a parent repository. The project is maintained at [TolibovZafarali/folio](https://github.com/TolibovZafarali/folio). See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for migration and release notes.
 
 ## Windows download
 
-[Download Folio Reader 1.3.1 for Windows](https://github.com/TolibovZafarali/folio/releases/download/reader-v1.3.1/Folio-Reader-Setup-1.3.1-x64.exe). The [release page](https://github.com/TolibovZafarali/folio/releases/tag/reader-v1.3.1) includes checksums and update files.
+[Download Folio Reader 1.4.0 for Windows](https://github.com/TolibovZafarali/folio/releases/download/reader-v1.4.0/Folio-Reader-Setup-1.4.0-x64.exe). The [release page](https://github.com/TolibovZafarali/folio/releases/tag/reader-v1.4.0) includes checksums and update files.
 
-A slim title bar now shows the current book beside the Folio wordmark. Drag it to move the window, or use the window controls to minimize, maximize, restore, or close. Desktop blur and paper opacity are available in Bookshelf & settings.
+Folio has a black-and-white interface with softly rounded corners, centered button labels, and a visible outline around the title bar and window. Opening the bookshelf and turning pages use short transitions that follow your reduced-motion setting. Set your reading size once in Bookshelf & settings. Folio remembers it across books, reloads, and updates.
 
 Windows installers target Windows 10/11, 64-bit, and install for your account without administrator access. The application is unsigned, so Windows may show a publisher or SmartScreen prompt. Check the release checksums before installing.
 
-In version 1.1.2 or newer, click **Check for updates**, then **Update and restart** to get 1.3.1.
+In version 1.1.2 or newer, click **Check for updates**, then **Update and restart** to get 1.4.0.
 
 In an existing 1.1.1 installation, click **Check for updates**, then **Update and restart**. The original `TolibovZafarali/any-to-pdf` feed also serves the verified 1.1.2 installer, so the built-in updater can preserve your books and progress while switching to this repository for future updates.
 
@@ -20,7 +20,7 @@ In an existing 1.1.1 installation, click **Check for updates**, then **Update an
 
 - Use **Open book** to import PDFs or DRM-free EPUBs. PDFs offer Text and original PDF views. EPUBs use reflowed chapter text, images, and the book font you choose. Encrypted EPUBs are not supported.
 - Use the Previous and Next buttons below the book to change PDF pages or EPUB chapters. The number field jumps to a page or chapter. Your place is saved automatically, including your scroll position within EPUB chapters.
-- The book fills the space below the title bar. Press **Esc**, or use **Bookshelf & settings** below the page, to open the panel for reading settings, zoom, pinning, updates, and book actions. Closing the panel keeps your scroll position. Choose Modern sans, Classic serif, Book serif, or Monospace for Text view; your font choice is remembered. PDF view preserves the original document fonts.
+- The book fills the space below the title bar. Press **Esc**, or use **Bookshelf & settings** below the page, to open the panel for reading settings, zoom, pinning, updates, and book actions. Closing the panel keeps your scroll position. Choose Modern sans, Classic serif, Book serif, or Monospace for Text view; Folio remembers your font and reading size across restarts. PDF view preserves the original document fonts.
 - Drag the title bar to move Folio. Double-click it to maximize or restore the window, or drag the edges to resize. Use the pin button in the bookshelf to keep the reader on top.
 - Under **Bookshelf & settings → Window background**, choose **Blur desktop behind Folio** and adjust **Paper opacity**. These settings are remembered. Windows 11 22H2 and later can blur the windows behind Folio when Windows Transparency effects are on. Older systems use a solid reading surface.
 - Reopening the app restores the active book and reading position. The bookshelf contains previously imported books.
@@ -71,7 +71,7 @@ The package repository and GitHub updater destination are configured for `Tolibo
 
 For a subsequent release:
 
-1. Update `package.json` and `package-lock.json` to a matching version greater than `1.3.1`.
+1. Update `package.json` and `package-lock.json` to a matching version greater than `1.4.0`.
 2. Commit the tested standalone project to its intended repository.
 3. Create and push a matching `reader-vX.Y.Z` tag.
 

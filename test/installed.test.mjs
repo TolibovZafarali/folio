@@ -55,6 +55,7 @@ test('the installed Windows app keeps an existing portable library and enables i
     assert.equal(saved.books[0].page, 7);
     assert.equal(saved.books[0].totalPages, 71);
     assert.equal(saved.alwaysOnTop, true);
+    assert.equal(saved.readingZoom, 1.15);
     assert.equal(saved.windowBounds.width, 420);
     assert.equal(saved.windowBounds.height, 580);
     assert.deepEqual(await readFile(path.join(profile, 'books', `${bookId}.pdf`)), await readFile(fixturePDF));
@@ -86,6 +87,7 @@ test('the installed Windows app keeps an existing portable library and enables i
     await rm(existingEpub);
     await store.saveProgress({ id: bookId, page: 7, totalPages: 71 });
     await store.setAlwaysOnTop(true);
+    await store.setReadingZoom(1.15);
     await store.setWindowBounds({ x: 25, y: 30, width: 420, height: 580 });
     await store.flush();
     profileSeeded = true;
@@ -172,6 +174,8 @@ test('the installed Windows app keeps an existing portable library and enables i
     }
     assert.equal(await page.getByLabel('Page', { exact: true }).inputValue(), '7');
     assert.equal(await page.locator('#book-title').textContent(), 'Animal Farm');
+    assert.equal(await page.locator('#zoom-reset').textContent(), '115%');
+    assert.equal(await page.locator('#text-content').evaluate(el => getComputedStyle(el).fontSize), '17.25px');
     assert.equal(await page.locator('#pin').getAttribute('aria-pressed'), 'true');
     assert((await page.locator('#text-content').textContent()).trim().length > 100, 'the copied PDF page actually renders');
     const native = await application.evaluate(({ BrowserWindow }) => {
@@ -191,6 +195,7 @@ test('the installed Windows app keeps an existing portable library and enables i
     await page.getByRole('button', { name: /Existing EPUB Chapter 2 of 2/ }).click();
     await page.waitForFunction(() => document.querySelector('#reader').getAttribute('aria-busy') === 'false' && document.querySelector('#text-page').dataset.page === '2');
     const restored = await page.locator('#viewport').evaluate(el => el.scrollTop / (el.scrollHeight - el.clientHeight));
+    assert.equal(await page.locator('#text-content').evaluate(el => getComputedStyle(el).fontSize), '17.25px');
     assert(Math.abs(restored - .45) < .03, 'installation retains the saved EPUB position');
     assert.equal(await page.getByText('Styled italic', { exact: true }).evaluate(el => getComputedStyle(el).fontStyle), 'italic');
     assert.equal(await page.getByText('Styled small caps', { exact: true }).evaluate(el => getComputedStyle(el).fontVariantCaps), 'small-caps');

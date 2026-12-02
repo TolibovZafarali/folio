@@ -5,8 +5,9 @@ const { createHash, randomUUID } = require('node:crypto');
 const MAX_PDF_BYTES = 200 * 1024 * 1024;
 const MAX_PAGES = 1_000_000;
 const BOOK_ID = /^[a-f0-9]{64}$/;
-const emptyState = () => ({ version: 1, books: [], activeBookId: null, alwaysOnTop: false, windowBounds: null });
+const emptyState = () => ({ version: 1, books: [], activeBookId: null, alwaysOnTop: false, readingZoom: 1, windowBounds: null });
 const clone = value => JSON.parse(JSON.stringify(value));
+const validReadingZoom = value => Number.isFinite(value) && value >= 0.7 && value <= 2;
 
 function validateState(value) {
   if (!value || value.version !== 1 || !Array.isArray(value.books)) throw new Error('Invalid library format');
@@ -22,6 +23,7 @@ function validateState(value) {
   }
   state.activeBookId = ids.has(value.activeBookId) ? value.activeBookId : null;
   state.alwaysOnTop = value.alwaysOnTop === true;
+  if (validReadingZoom(value.readingZoom)) state.readingZoom = value.readingZoom;
   const bounds = value.windowBounds;
   if (bounds && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(bounds[key]))) {
     state.windowBounds = Object.fromEntries(['x', 'y', 'width', 'height'].map(key => [key, Math.round(bounds[key])]));
@@ -57,8 +59,8 @@ class LibraryStore {
   }
 
   snapshot() {
-    const { books, activeBookId, alwaysOnTop } = this.state;
-    return clone({ books, activeBookId, alwaysOnTop });
+    const { books, activeBookId, alwaysOnTop, readingZoom } = this.state;
+    return clone({ books, activeBookId, alwaysOnTop, readingZoom });
   }
 
   getWindowBounds() { return clone(this.state.windowBounds); }
@@ -168,6 +170,11 @@ class LibraryStore {
     if (typeof value !== 'boolean') throw new Error('Invalid window preference.');
     await this.mutate(draft => { draft.alwaysOnTop = value; });
     return value;
+  }
+
+  async setReadingZoom(value) {
+    if (!validReadingZoom(value)) throw new Error('Invalid reading zoom.');
+    await this.mutate(draft => { draft.readingZoom = value; });
   }
 
   async setWindowBounds(bounds) {

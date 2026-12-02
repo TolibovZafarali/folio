@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('desktopReader', {
   importBooks: () => ipcRenderer.invoke('reader:import-books'),
   readBook: id => ipcRenderer.invoke('reader:read-book', id),
   saveProgress: progress => ipcRenderer.invoke('reader:save-progress', progress),
+  setReadingZoom: value => ipcRenderer.invoke('reader:set-reading-zoom', value),
   removeBook: id => ipcRenderer.invoke('reader:remove-book', id),
   setAlwaysOnTop: value => ipcRenderer.invoke('reader:set-always-on-top', value),
   setDesktopBlur: enabled => ipcRenderer.invoke('reader:set-desktop-blur', enabled),

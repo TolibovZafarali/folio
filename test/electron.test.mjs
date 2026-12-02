@@ -19,13 +19,15 @@ async function waitForPage(page, number) {
 }
 
 async function setShelf(page, open) {
-  if (await page.locator('#shelf').isVisible() !== open) {
+  const shelf = page.locator('#shelf');
+  if (await shelf.evaluate(element => !element.hidden) !== open) {
     if (open) await page.getByRole('button', { name: 'Show bookshelf', exact: true }).click();
     else await page.locator('#close-shelf').click();
     if (await page.locator('#reader').isVisible()) {
       await page.waitForFunction(() => document.querySelector('#reader').getAttribute('aria-busy') === 'false');
     }
   }
+  await shelf.waitFor({ state: open ? 'visible' : 'hidden' });
 }
 
 test('the native app imports, shows update states, pins, resizes and restores its copied PDF after restart', { timeout: 120_000 }, async () => {
@@ -95,7 +97,7 @@ test('the native app imports, shows update states, pins, resizes and restores it
     assert.equal(await page.locator('#book-title').textContent(), 'Animal Farm');
     assert.equal(await page.locator('#window-caption').innerText(), 'Animal Farm');
     assert.equal(await page.title(), 'Animal Farm — Folio Reader');
-    assert(await page.locator('#shelf').isHidden());
+    await page.locator('#shelf').waitFor({ state: 'hidden' });
     assert(await page.locator('.document-heading').isHidden());
     const readingArea = () => page.locator('#viewport').evaluate(element => {
       const bounds = element.getBoundingClientRect();
@@ -114,12 +116,12 @@ test('the native app imports, shows update states, pins, resizes and restores it
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('#text-page').getAttribute('data-page'), '1');
     await page.keyboard.press('Escape');
-    assert(await page.locator('#shelf').isHidden());
+    await page.locator('#shelf').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#viewport').evaluate(element => element.scrollTop), readingScroll, 'closing settings preserves the reading position');
     await page.keyboard.press('Escape');
     const backdrop = await page.locator('#shelf-backdrop').boundingBox();
     await page.locator('#shelf-backdrop').click({ position: { x: backdrop.width - 8, y: 200 } });
-    assert(await page.locator('#shelf').isHidden());
+    await page.locator('#shelf').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#main').evaluate(element => element.inert), false);
 
     for (const id of ['text-view', 'pdf-view', 'pin', 'import', 'remove', 'zoom-in']) {
@@ -201,7 +203,7 @@ test('the native app imports, shows update states, pins, resizes and restores it
     assert(await page.getByRole('button', { name: 'Update and restart', exact: true }).isEnabled());
     await page.getByRole('button', { name: 'Dismiss update message' }).click();
     await announceUpdate({ status: 'available' });
-    assert(await page.locator('#update-banner').isHidden(), 'a repeated notification should respect dismissal');
+    await page.locator('#update-banner').waitFor({ state: 'hidden' });
     await setShelf(page, true);
     await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('#update-message')?.textContent.includes('installed Windows app'));
@@ -250,6 +252,12 @@ test('the native app imports, shows update states, pins, resizes and restores it
     await page.getByLabel('Page', { exact: true }).fill('7');
     await page.getByLabel('Page', { exact: true }).press('Enter');
     await waitForPage(page, 7);
+    await setShelf(page, true);
+    await page.locator('#zoom-in').click();
+    await page.reload();
+    await waitForPage(page, 7);
+    assert.equal(await page.locator('#zoom-reset').textContent(), '115%');
+    assert.equal(await page.locator('#text-content').evaluate(el => getComputedStyle(el).fontSize), '17.25px');
     const nativeBounds = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNormalBounds());
     assert.equal(nativeBounds.width, 420);
     assert.equal(nativeBounds.height, 580);
@@ -259,12 +267,15 @@ test('the native app imports, shows update states, pins, resizes and restores it
     assert.equal(saved.books[0].page, 7);
     assert.equal(saved.books[0].totalPages, 71);
     assert.equal(saved.alwaysOnTop, true);
+    assert.equal(saved.readingZoom, 1.15);
     assert.equal(saved.windowBounds.width, 420);
     assert.equal(saved.windowBounds.height, 580);
     await rm(original);
 
     page = await launch();
     await waitForPage(page, 7);
+    assert.equal(await page.locator('#zoom-reset').textContent(), '115%');
+    assert.equal(await page.locator('#text-content').evaluate(el => getComputedStyle(el).fontSize), '17.25px');
     if (expectBlur) {
       assert.equal(await page.locator('#paper-opacity').inputValue(), '5');
       assert.equal(await page.locator('#desktop-blur').isChecked(), false);

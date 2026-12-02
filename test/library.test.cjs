@@ -65,18 +65,20 @@ test('invalid files fail individually while valid PDFs still import', async t =>
   assert.equal(result.importedIds.length, 1);
 });
 
-test('concurrent page, pin and window updates do not discard one another', async t => {
+test('concurrent page, pin, zoom and window updates do not discard one another', async t => {
   const { store, data, source } = await fixture(t);
   const { importedIds: [id] } = await store.importBooks([source]);
   await Promise.all([
     store.saveProgress({ id, page: 8, totalPages: 71 }),
     store.setAlwaysOnTop(true),
+    store.setReadingZoom(1.15),
     store.setWindowBounds({ x: 40, y: 80, width: 540, height: 600 }),
     store.saveProgress({ id, page: 9, totalPages: 71 }),
   ]);
   const reopened = await LibraryStore.open(data);
   assert.equal(reopened.snapshot().books[0].page, 9);
   assert.equal(reopened.snapshot().alwaysOnTop, true);
+  assert.equal(reopened.snapshot().readingZoom, 1.15);
   assert.deepEqual(reopened.getWindowBounds(), { x: 40, y: 80, width: 540, height: 600 });
   assert(!(await fs.readdir(data)).some(name => name.endsWith('.tmp')));
 });
@@ -89,6 +91,7 @@ test('invalid page and ID requests are rejected without damaging saved progress'
   await assert.rejects(store.saveProgress({ id: '../outside', page: 1, totalPages: 71 }), /Invalid book ID/);
   await assert.rejects(store.readBook('../outside'), /Invalid book ID/);
   await assert.rejects(store.setAlwaysOnTop('yes'), /Invalid window preference/);
+  for (const zoom of [0.69, 2.01, '1.15', NaN]) await assert.rejects(store.setReadingZoom(zoom), /Invalid reading zoom/);
   assert.equal(store.snapshot().books[0].page, 5);
 });
 
@@ -137,10 +140,12 @@ test('EPUB copies, duplicate imports and chapter positions coexist with legacy P
   assert.equal(duplicate.library.books[1].scrollProgress, .45);
   // Existing PDF libraries predate format and EPUB scroll-position fields.
   const legacy = JSON.parse(await fs.readFile(path.join(data, 'library.json'), 'utf8'));
+  delete legacy.readingZoom;
   delete legacy.books[0].format; delete legacy.books[0].scrollProgress;
   await fs.writeFile(path.join(data, 'library.json'), JSON.stringify(legacy));
   await fs.rm(epubFile);
   const reopened = await LibraryStore.open(data);
+  assert.equal(reopened.snapshot().readingZoom, 1);
   assert.equal(reopened.snapshot().books[0].page, 7);
   assert.equal(reopened.snapshot().books[0].format, 'pdf');
   assert.equal(reopened.snapshot().books[1].page, 2);

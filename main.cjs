@@ -42,8 +42,9 @@ async function createWindow() {
   window = new BrowserWindow({
     ...restoredBounds(store.getWindowBounds()), minWidth: 360, minHeight: 360,
     titleBarStyle: 'hidden',
-    titleBarOverlay: !headlessLinux && { height: 36, color: '#f3f5f1', symbolColor: '#455449' },
-    resizable: true, title: 'Folio Reader', backgroundColor: '#f5f6f8',
+    titleBarOverlay: !headlessLinux && { height: 36, color: '#00000000', symbolColor: '#202020' },
+    roundedCorners: true, accentColor: '#858585',
+    resizable: true, title: 'Folio Reader', backgroundColor: '#ffffff',
     show: false, alwaysOnTop: store.snapshot().alwaysOnTop,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
   });
@@ -76,13 +77,14 @@ else {
   app.whenReady().then(async () => {
     store = await LibraryStore.open(app.getPath('userData'));
     Menu.setApplicationMenu(null);
-    handle('reader:get-library', () => store.snapshot());
+    handle('reader:get-library', async () => { await store.flush(); return store.snapshot(); });
     handle('reader:import-books', async () => {
       const result = await dialog.showOpenDialog(window, { title: 'Import books', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Books', extensions: ['pdf', 'epub'] }, { name: 'PDF documents', extensions: ['pdf'] }, { name: 'EPUB books', extensions: ['epub'] }] });
       return result.canceled ? { library: store.snapshot(), importedIds: [], errors: [] } : store.importBooks(result.filePaths);
     });
     handle('reader:read-book', id => store.readBook(id));
     handle('reader:save-progress', progress => store.saveProgress(progress));
+    handle('reader:set-reading-zoom', value => store.setReadingZoom(value));
     handle('reader:remove-book', async id => {
       const book = store.requireBook(id);
       const result = await dialog.showMessageBox(window, { type: 'question', title: 'Remove book', message: `Remove “${book.title}” from this library?`, detail: 'The imported copy and its reading progress will be deleted. Your original file will stay where it is.', buttons: ['Keep book', 'Remove book'], defaultId: 0, cancelId: 0, noLink: true });
