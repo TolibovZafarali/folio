@@ -36,7 +36,7 @@ body::after {
 .rounded-frame body::after {
   inset: 1px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   box-shadow: 0 0 0 12px var(--frame-ink);
   forced-color-adjust: none;
 }

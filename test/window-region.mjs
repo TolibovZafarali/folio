@@ -103,7 +103,8 @@ export async function assertPaintedCorners(application, page, hwnd, state) {
     const fades = contour.map(i => Math.abs(pixels[i] - ink) / contrast);
     const worstFade = Math.max(...fades);
     const meanFade = fades.reduce((sum, fade) => sum + fade, 0) / fades.length;
-    assert(worstFade < .59, `${state} ${name} outline fades by ${worstFade.toFixed(2)} at its weakest pixel`);
+    const weakest = contour[fades.indexOf(worstFade)];
+    assert(worstFade < .59, `${state} ${name} outline fades by ${worstFade.toFixed(2)} at pixel ${weakest % span},${Math.floor(weakest / span)} at scale ${scale} (ink ${ink}, measured ${pixels[weakest]}, contrast ${contrast})`);
     assert(meanFade < .13, `${state} ${name} outline fades by ${meanFade.toFixed(2)} on average`);
   }
 }
