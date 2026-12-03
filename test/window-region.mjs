@@ -18,7 +18,7 @@ const createRegion = gdi32.func('uintptr_t __stdcall CreateRectRgn(int left, int
 const contains = gdi32.func('int __stdcall PtInRegion(uintptr_t region, int x, int y)');
 const deleteRegion = gdi32.func('int __stdcall DeleteObject(uintptr_t region)');
 
-export function readWindowRegion(hwnd) {
+export function readWindowRegion(hwnd, cornerSpan = 0) {
   // GetWindowInfo and the GDI region must use the same physical pixels, even
   // when the test's node.exe and Electron have different default DPI contexts.
   const previousContext = dpiContext(-4); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
@@ -38,8 +38,21 @@ export function readWindowRegion(hwnd) {
     const inside = (x, y) => Boolean(contains(region, x, y));
     const bounds = {};
     assert(regionBounds(region, bounds), 'GetRgnBox succeeded');
+    // Enumerate the actual contour in each corner, walking inward from its
+    // two straight edges. Coordinates also index the reflected bitmap crops.
+    const contour = [[left, top, 1, 1], [right, top, -1, 1], [left, bottom, 1, -1], [right, bottom, -1, -1]]
+      .map(([ox, oy, sx, sy]) => {
+        const indices = [];
+        for (let y = 0; y < cornerSpan; y++) {
+          for (let x = 0; x < cornerSpan; x++) {
+            const px = ox + sx * x, py = oy + sy * y;
+            if (inside(px, py) && (!inside(px - sx, py) || !inside(px, py - sy))) indices.push(y * cornerSpan + x);
+          }
+        }
+        return indices;
+      });
     return {
-      kind, width: right - left + 1, height: bottom - top + 1,
+      kind, contour, width: right - left + 1, height: bottom - top + 1,
       bounds, clientInWindow: { left, top, right: right + 1, bottom: bottom + 1 }, clientOnScreen: info.client,
       corners: [inside(left, top), inside(right, top), inside(left, bottom), inside(right, bottom)],
       edges: [inside(left, cy), inside(right, cy), inside(cx, top), inside(cx, bottom)],
@@ -55,6 +68,44 @@ export function assertRounded(region, state) {
   assert.deepEqual(region.bounds, region.clientInWindow, `${state} covers the client without exterior frame rails`);
   assert.deepEqual(region.corners, [false, false, false, false], `${state} clips all four visible corners`);
   assert.deepEqual(region.edges, [true, true, true, true], `${state} reaches all four visible edges`);
+}
+
+export async function assertPaintedCorners(application, page, hwnd, state) {
+  await page.waitForFunction(() => document.documentElement.classList.contains('rounded-frame'));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const scale = await page.evaluate(() => devicePixelRatio);
+  const span = Math.ceil(12 * scale); // Includes straight portions beyond the 8 DIP radius.
+  const region = readWindowRegion(hwnd, span);
+  assertRounded(region, state);
+  const capture = await application.evaluate(async ({ BrowserWindow }, { scale, span }) => {
+    const image = await BrowserWindow.getAllWindows()[0].webContents.capturePage();
+    const { width, height } = image.getSize(scale);
+    const bytes = image.toBitmap({ scaleFactor: scale });
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([right, bottom]) =>
+      Array.from({ length: span * span }, (_, index) => {
+        const u = index % span, v = Math.floor(index / span);
+        const x = right ? width - 1 - u : u, y = bottom ? height - 1 - v : v;
+        const offset = 4 * (y * width + x);
+        return (bytes[offset] + bytes[offset + 1] + bytes[offset + 2]) / 3;
+      }));
+    return { width, height, corners };
+  }, { scale, span });
+  assert(Math.abs(capture.width - region.width) <= 1 && Math.abs(capture.height - region.height) <= 1,
+    `${state} captured the physical client surface`);
+  for (const [index, name] of ['upper left', 'upper right', 'lower left', 'lower right'].entries()) {
+    const pixels = capture.corners[index], contour = region.contour[index];
+    const ink = (pixels[span - 1] + pixels[(span - 1) * span]) / 2;
+    const contrast = Math.abs(pixels.at(-1) - ink);
+    assert(contrast >= 45, `${state} ${name} shows the border against the adjacent surface`);
+    assert(contour.length >= span, `${state} ${name} has a visible native contour`);
+    // Every contour pixel must retain visible ink, including the transitions
+    // between rows of the binary GDI mask. Allow antialiasing on the inner edge.
+    const fades = contour.map(i => Math.abs(pixels[i] - ink) / contrast);
+    const worstFade = Math.max(...fades);
+    const meanFade = fades.reduce((sum, fade) => sum + fade, 0) / fades.length;
+    assert(worstFade < .59, `${state} ${name} outline fades by ${worstFade.toFixed(2)} at its weakest pixel`);
+    assert(meanFade < .13, `${state} ${name} outline fades by ${meanFade.toFixed(2)} on average`);
+  }
 }
 
 const point = koffi.struct({ x: 'int32', y: 'int32' });

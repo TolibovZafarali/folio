@@ -13,8 +13,8 @@ const fixturePDF = fileURLToPath(new URL('./fixtures/orwellanimalfarm.pdf', impo
 
 test('Windows 10 clips the native window corners through resize, maximize and restore', {
   skip: process.platform !== 'win32' && 'requires a native Windows window',
-  timeout: 60_000,
-}, async () => {
+  timeout: 90_000,
+}, async t => {
   const directory = await mkdtemp(path.join(tmpdir(), 'folio-window-region-'));
   const profile = path.join(directory, 'profile');
   const wrapper = path.join(directory, 'launch.cjs');
@@ -31,15 +31,17 @@ test('Windows 10 clips the native window corners through resize, maximize and re
     application = await electron.launch({ executablePath: require('electron'), args: [wrapper], env });
     const page = await application.firstWindow();
     await page.locator('#welcome').waitFor();
-    const hwnd = await application.evaluate(({ BrowserWindow }) =>
+    const windowHandle = () => application.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].getNativeWindowHandle().readBigUInt64LE().toString());
-    const { readWindowRegion, assertRounded, dragWindowEdge } = await import('./window-region.mjs');
+    const hwnd = await windowHandle();
+    const { readWindowRegion, assertRounded, assertPaintedCorners, dragWindowEdge } = await import('./window-region.mjs');
     function checkRounded(state) {
       const region = readWindowRegion(hwnd);
       assertRounded(region, state);
       return [region.width, region.height];
     }
     const normalSize = checkRounded('normal window');
+    await assertPaintedCorners(application, page, hwnd, 'normal window');
     // Odd DIP dimensions exercise rounding when the host uses fractional scaling.
     await application.evaluate(async ({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0];
@@ -50,6 +52,7 @@ test('Windows 10 clips the native window corners through resize, maximize and re
       await new Promise(resolve => setImmediate(resolve));
     });
     const resized = checkRounded('resized window');
+    await assertPaintedCorners(application, page, hwnd, 'resized window');
     assert.notDeepEqual(resized, normalSize, 'the native client area resized');
     await page.waitForFunction(() => navigator.windowControlsOverlay.visible);
     const layout = await page.evaluate(() => {
@@ -108,7 +111,22 @@ test('Windows 10 clips the native window corners through resize, maximize and re
       return new Promise(resolve => { window.once('unmaximize', () => setImmediate(resolve)); window.unmaximize(); });
     });
     assert.deepEqual(checkRounded('restored window'), beforeMaximize, 'restore retains the interactively resized bounds');
-    await page.waitForFunction(() => getComputedStyle(document.body, '::after').borderTopLeftRadius === '8px');
+    await assertPaintedCorners(application, page, hwnd, 'restored window');
+    for (const scale of [1.25, 1.5]) {
+      await t.test(`painted Windows corners at ${scale * 100}%`, async scaled => {
+        await application.close();
+        application = await electron.launch({ executablePath: require('electron'), args: [`--force-device-scale-factor=${scale}`, wrapper], env });
+        const scaledPage = await application.firstWindow();
+        await scaledPage.locator('#welcome').waitFor();
+        const displayScale = await application.evaluate(({ BrowserWindow, screen }) =>
+          screen.getDisplayMatching(BrowserWindow.getAllWindows()[0].getBounds()).scaleFactor);
+        if (displayScale !== scale || await scaledPage.evaluate(() => devicePixelRatio) !== scale) {
+          scaled.skip(`Windows did not expose ${scale * 100}% to both Electron and the renderer`);
+          return;
+        }
+        await assertPaintedCorners(application, scaledPage, await windowHandle(), `${scale * 100}% window`);
+      });
+    }
   } finally {
     if (application) await application.close();
     await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

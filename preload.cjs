@@ -4,6 +4,7 @@ let squareFrame, resizeGrips;
 function applyWindowFrame() {
   if (squareFrame === undefined || !document.body) return;
   document.documentElement.classList.toggle('square-frame', squareFrame);
+  document.documentElement.classList.toggle('rounded-frame', !squareFrame);
   if (!squareFrame && !resizeGrips) {
     resizeGrips = document.createElement('div');
     resizeGrips.className = 'window-resize-grips';
