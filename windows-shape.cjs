@@ -13,7 +13,8 @@ const getWindowInfo = user32.func('__stdcall', 'GetWindowInfo', 'int32',
 const getWindowRgn = user32.func('int __stdcall GetWindowRgn(uintptr_t hwnd, uintptr_t region)');
 const setWindowRgn = user32.func('int __stdcall SetWindowRgn(uintptr_t hwnd, uintptr_t region, int redraw)');
 const createRectRgn = gdi32.func('uintptr_t __stdcall CreateRectRgn(int left, int top, int right, int bottom)');
-const createRoundRectRgn = gdi32.func('uintptr_t __stdcall CreateRoundRectRgn(int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight)');
+const setRectRgn = gdi32.func('int __stdcall SetRectRgn(uintptr_t region, int left, int top, int right, int bottom)');
+const combineRgn = gdi32.func('int __stdcall CombineRgn(uintptr_t dest, uintptr_t first, uintptr_t second, int mode)');
 const equalRgn = gdi32.func('int __stdcall EqualRgn(uintptr_t a, uintptr_t b)');
 const deleteObject = gdi32.func('int __stdcall DeleteObject(uintptr_t object)');
 const getSystemMetrics = user32.func('int __stdcall GetSystemMetrics(int index)');
@@ -21,24 +22,39 @@ const getKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int key)');
 const releaseCapture = user32.func('int __stdcall ReleaseCapture()');
 const postMessage = user32.func('int __stdcall PostMessageW(uintptr_t hwnd, uint32_t message, uintptr_t wParam, intptr_t lParam)');
 
-function fitRegionToClient(hwnd, diameter) {
+function fitRegionToClient(hwnd, radius) {
   const info = { cbSize: koffi.sizeof(windowInfo) };
   if (!getWindowInfo(hwnd, info)) return;
   const { rcWindow: outer, rcClient: client } = info;
   if (client.right <= client.left || client.bottom <= client.top) return;
 
-  // Both rectangles are in physical screen pixels. GDI's rounded primitive
-  // omits its rightmost column and bottom row; include the entire CSS perimeter.
-  let rounded = createRoundRectRgn(client.left - outer.left, client.top - outer.top,
-    client.right - outer.left + 1, client.bottom - outer.top + 1, diameter, diameter);
+  // SetWindowRgn uses physical pixels relative to the outer window.
+  const left = client.left - outer.left, top = client.top - outer.top;
+  const right = client.right - outer.left, bottom = client.bottom - outer.top;
+  const r = Math.min(radius, (right - left) / 2, (bottom - top) / 2);
+  let rounded = createRectRgn(0, 0, 0, 0);
   if (!rounded) return;
-  const current = createRectRgn(0, 0, 0, 0);
+  let scratch = 0;
   try {
-    if (current && getWindowRgn(hwnd, current) && equalRgn(current, rounded)) return;
+    scratch = createRectRgn(0, 0, 0, 0);
+    if (!scratch) return;
+    // Include pixel centers inside the CSS corner circle. Each rectangle
+    // fills matching top and bottom rows, plus the space between them.
+    let lastInset = -1;
+    for (let row = 0; row <= Math.ceil(r); row++) {
+      const dy = Math.max(0, r - row - 0.5);
+      const inset = Math.ceil(r - Math.sqrt(r * r - dy * dy) - 0.5);
+      if (inset === lastInset) continue;
+      if (!setRectRgn(scratch, left + inset, top + row, right - inset, bottom - row) ||
+          !combineRgn(rounded, rounded, scratch, 2 /* RGN_OR */)) return;
+      if (inset === 0) break;
+      lastInset = inset;
+    }
+    if (getWindowRgn(hwnd, scratch) && equalRgn(scratch, rounded)) return;
     // Windows owns the region after SetWindowRgn succeeds.
     if (setWindowRgn(hwnd, rounded, 1)) rounded = 0;
   } finally {
-    if (current) deleteObject(current);
+    if (scratch) deleteObject(scratch);
     if (rounded) deleteObject(rounded);
   }
 }
@@ -59,7 +75,7 @@ function attachWindowShape(window, screen) {
       }
       if (!square) {
         const scale = screen.getDisplayMatching(window.getBounds()).scaleFactor;
-        fitRegionToClient(hwnd, Math.round(16 * scale));
+        fitRegionToClient(hwnd, 8 * scale);
       }
     } finally { applying = false; }
   }

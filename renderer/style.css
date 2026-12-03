@@ -23,12 +23,13 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 /* Keep the frame visible over the title bar, reader, and open bookshelf. */
 body::after {
   --frame-ink: #858585;
+  --frame-radius: 8px;
   content: '';
   position: fixed;
   inset: 0;
   z-index: 20;
   border: 1px solid var(--frame-ink);
-  border-radius: 8px;
+  border-radius: var(--frame-radius);
   pointer-events: none;
 }
 /* The Windows 10 region clips the outside. Paint through that clip so only
@@ -36,7 +37,7 @@ body::after {
 .rounded-frame body::after {
   inset: 1px;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(var(--frame-radius) - 1px);
   box-shadow: 0 0 0 12px var(--frame-ink);
   forced-color-adjust: none;
 }

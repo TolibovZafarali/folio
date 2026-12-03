@@ -73,12 +73,16 @@ export function assertRounded(region, state) {
 export async function assertPaintedCorners(application, page, hwnd, state) {
   await page.waitForFunction(() => document.documentElement.classList.contains('rounded-frame'));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const scale = await page.evaluate(() => devicePixelRatio);
+  const { scale, viewport } = await page.evaluate(() => ({
+    scale: devicePixelRatio,
+    viewport: { x: 0, y: 0, width: innerWidth, height: innerHeight },
+  }));
   const span = Math.ceil(12 * scale); // Includes straight portions beyond the 8 DIP radius.
   const region = readWindowRegion(hwnd, span);
   assertRounded(region, state);
-  const capture = await application.evaluate(async ({ BrowserWindow }, { scale, span }) => {
-    const image = await BrowserWindow.getAllWindows()[0].webContents.capturePage();
+  const capture = await application.evaluate(async ({ BrowserWindow }, { scale, span, viewport }) => {
+    // An implicit capture can include blank padding at fractional screen origins.
+    const image = await BrowserWindow.getAllWindows()[0].webContents.capturePage(viewport);
     const { width, height } = image.getSize(scale);
     const bytes = image.toBitmap({ scaleFactor: scale });
     const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([right, bottom]) =>
@@ -89,7 +93,7 @@ export async function assertPaintedCorners(application, page, hwnd, state) {
         return (bytes[offset] + bytes[offset + 1] + bytes[offset + 2]) / 3;
       }));
     return { width, height, corners };
-  }, { scale, span });
+  }, { scale, span, viewport });
   assert(Math.abs(capture.width - region.width) <= 1 && Math.abs(capture.height - region.height) <= 1,
     `${state} captured the physical client surface`);
   for (const [index, name] of ['upper left', 'upper right', 'lower left', 'lower right'].entries()) {
